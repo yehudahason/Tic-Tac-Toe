@@ -164,6 +164,7 @@ h4 {
   letter-spacing: var(--ls-3);
   font-weight: bold;
   box-shadow: 10px 10px 16px rgba(0, 0, 0, 0.1);
+  cursor: pointer;
 }
 
 .menu-btn.cpu {
@@ -296,7 +297,33 @@ h4 {
 .player:nth-child(3) {
   background-color: var(--color-amber-400);
 }
+.difficulty-select {
+  margin-top: -1rem;
+}
+.diff-options {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+}
 
+.diff-options button {
+  font: var(--preset-4);
+  letter-spacing: var(--ls-4);
+  border-radius: 10px;
+  cursor: pointer;
+  padding: 0.7rem 1rem;
+  background-color: var(--color-slate-300);
+  border: none;
+  color: var(--color-slate-950);
+}
+.diff-options button:hover {
+  background-color: var(--color-amber-300);
+}
+.diff-options button.active {
+  background-color: var(--color-amber-300);
+}
 @media (max-width: 500px) {
   .mark-icons,
   .mark {
@@ -332,5 +359,10 @@ h4 {
   }
   .results {
     gap: 1rem;
+  }
+  .diff-options button {
+    font: var(--preset-4);
+    letter-spacing: var(--ls-4);
+    padding: 0.5rem;
   }
 }

@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import type { gameStateType, playType, players } from "../types/types";
 
 export default function Menu({
@@ -52,6 +51,7 @@ export default function Menu({
         </div>
         <h4>REMEMBER: X GOES FIRST</h4>
       </div>
+
       <button
         className="menu-btn cpu"
         onClick={() => {
@@ -68,6 +68,29 @@ export default function Menu({
       >
         NEW GAME (VS PLAYER)
       </button>
+      <div className="difficulty-select">
+        <h3>DIFFICULTY</h3>
+        <div className="diff-options">
+          <button
+            className={`diff-btn ${play.difficulty === "EASY" ? "active" : ""}`}
+            onClick={() => setPlay({ ...play, difficulty: "EASY" })}
+          >
+            EASY
+          </button>
+          <button
+            className={`diff-btn ${play.difficulty === "MEDIUM" ? "active" : ""}`}
+            onClick={() => setPlay({ ...play, difficulty: "MEDIUM" })}
+          >
+            INTERMEDIATE
+          </button>
+          <button
+            className={`diff-btn ${play.difficulty === "HARD" ? "active" : ""}`}
+            onClick={() => setPlay({ ...play, difficulty: "HARD" })}
+          >
+            HARD
+          </button>
+        </div>
+      </div>
     </section>
   );
 }
