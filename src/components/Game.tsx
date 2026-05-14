@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useState, useEffect } from "react";
 import {
   type gameStateType,
   type squaresType,
@@ -8,8 +8,8 @@ import {
 } from "../types/types";
 import isNulled from "../utils/isNulled";
 import getGameState from "../utils/getGameState";
-import getDefensiveMove from "../utils/getDefensiveMove";
-import getAdvanceMove from "../utils/minimax";
+import interCpuMove from "../utils/intermediateCpuMove";
+import getAdvanceMove from "../utils/advanceCpuMove";
 import getRandomMove from "../utils/getRandomMove";
 
 export default function Game({
@@ -30,7 +30,6 @@ export default function Game({
   squares: squaresType;
   setSquares: React.Dispatch<React.SetStateAction<squaresType>>;
   play: playType;
-  setPlay: React.Dispatch<React.SetStateAction<playType>>;
   pX: players;
   pO: players;
   results: results;
@@ -39,7 +38,7 @@ export default function Game({
   setTurn: React.Dispatch<React.SetStateAction<string>>;
 }) {
   const baseUrl = import.meta.env.BASE_URL;
-
+  const [wline, setWline] = useState<number[] | null>(null);
   useEffect(() => {
     // Determine if it's currently the CPU's turn
     const isCpuTurn =
@@ -56,16 +55,14 @@ export default function Game({
         switch (play.difficulty) {
           case "EASY":
             move = getRandomMove([...squares]);
-            console.log("easy move");
 
             break;
           case "MEDIUM":
-            move = getDefensiveMove([...squares], cpuPiece, humanPiece);
-            console.log("medium move");
+            move = interCpuMove([...squares], cpuPiece, humanPiece);
+
             break;
           case "HARD":
             move = getAdvanceMove([...squares], cpuPiece, humanPiece);
-            console.log("hard move");
 
             break;
           default:
@@ -95,7 +92,7 @@ export default function Game({
   }
 
   const handleRestart = () => {
-    setGameState({ status: "stopped", winner: "draw" });
+    setGameState({ status: "stopped", winner: "draw", line: null });
   };
 
   function calculateResults(state: gameStateType) {
@@ -117,26 +114,44 @@ export default function Game({
         break;
     }
   }
+  useEffect(() => {
+    // Save the current results object as a JSON string
+    localStorage.setItem("tic-tac-toe-results", JSON.stringify(results));
+  }, [results]);
   // Handle Game State Logic whenever squares change
   useEffect(() => {
     const nulled = isNulled(squares);
     if (!nulled) {
       const state = getGameState(squares);
+      if (state.status === "winner") {
+        setWline(state.line);
+      } else {
+        setWline(null);
+      }
+
       setGameState(state);
-      console.log(state);
+
       if (state.status === "ongoing") {
         setTurn(turn === "x" ? "o" : "x");
+        setWline(null);
       }
       calculateResults(state);
+      return () => {
+        setWline(null);
+      };
     }
-  }, [squares, setGameState]);
+  }, [squares, setGameState, setWline, setTurn]);
   return (
     <section className="game">
       <div className="head">
         <img src={`${baseUrl}/assets/logo.svg`} alt="logo" />
-        <div className="turn">
-          <img src={`${baseUrl}/assets/icon-${turn}.svg`} alt="turn" />
-          <span>TURN</span>
+        <div className="turn" aria-live="polite">
+          <img
+            src={`${baseUrl}/assets/icon-${turn}.svg`}
+            alt=""
+            aria-hidden="true"
+          />
+          <span> TURN</span>
         </div>
         <button
           type="button"
@@ -149,32 +164,41 @@ export default function Game({
         </button>
       </div>
       <div className="board">
-        {squares.map((square, index) => (
-          <div
-            className={`cell c-${index + 1}`}
-            key={index}
-            onClick={(_) => handleClick(index)}
-          >
-            <img
-              src={
-                square === "X"
-                  ? `${baseUrl}/assets/icon-x.svg`
-                  : square === "O"
-                    ? `${baseUrl}/assets/icon-o.svg`
-                    : undefined
+        {squares.map((square, index) => {
+          const row = Math.floor(index / 3) + 1;
+          const col = (index % 3) + 1;
+          return (
+            <button
+              type="button"
+              className={`cell c-${index + 1} ${wline?.includes(index) ? "highlight" : ""}`}
+              key={index}
+              onClick={() => handleClick(index)}
+              aria-label={
+                square
+                  ? `${square} in row ${row} column ${col}`
+                  : `Empty square, row ${row} column ${col}. Click to play ${turn.toUpperCase()}`
               }
-            />
-            {square === "X" || square === "O" ? (
-              ""
-            ) : (
-              <img
-                className={`icon-hover`}
-                src={`${baseUrl}/assets/icon-${turn}-outline.svg`}
-                alt=""
-              />
-            )}
-          </div>
-        ))}
+            >
+              {square && (
+                <img
+                  src={`${baseUrl}/assets/icon-${square.toLowerCase()}.svg`}
+                  alt=""
+                  aria-hidden="true"
+                />
+              )}
+
+              {/* Only render the hover/outline icon if the square is empty */}
+              {!square && (
+                <img
+                  className="icon-hover"
+                  src={`${baseUrl}/assets/icon-${turn.toLowerCase()}-outline.svg`}
+                  alt=""
+                  aria-hidden="true"
+                />
+              )}
+            </button>
+          );
+        })}
       </div>
       <div className="results">
         <div className="player">

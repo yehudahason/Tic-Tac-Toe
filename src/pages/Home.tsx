@@ -1,7 +1,7 @@
 import Menu from "../components/Menu";
 import Game from "../components/Game";
 import Footer from "../components/Footer";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   type gameStateType,
   type playType,
@@ -16,21 +16,40 @@ const Home = () => {
   const [gameState, setGameState] = useState<gameStateType>({
     status: "notStarted",
     winner: "draw",
+    line: null,
   });
   const [play, setPlay] = useState<playType>({
     player: "X",
     against: "CPU",
-    difficulty: "EASY",
+    difficulty: "MEDIUM",
   });
   const [squares, setSquares] = useState<squaresType>(Array(9).fill(null));
   const [pX, setPX] = useState<players>("YOU");
   const [pO, setPO] = useState<players>("CPU");
-  const [results, setResults] = useState<results>({
-    X: 0,
-    O: 0,
-    draw: 0,
+  const [results, setResults] = useState<results>(() => {
+    const saved = localStorage.getItem("tic-tac-toe-results");
+    return saved ? JSON.parse(saved) : { X: 0, O: 0, draw: 0 };
   });
   const [turn, setTurn] = useState<string>("x");
+  const [showBanner, setShowBanner] = useState(false);
+
+  useEffect(() => {
+    if (gameState.status === "winner" || gameState.status === "draw") {
+      const timer = setTimeout(() => {
+        setShowBanner(true);
+      }, 1200);
+
+      // Clean up timer if the component unmounts or status changes
+      return () => clearTimeout(timer);
+    } else {
+      setShowBanner(false);
+    }
+  }, [gameState.status]);
+
+  useEffect(() => {
+    const saved = localStorage.getItem("tic-tac-toe-results");
+    if (saved) setGameState({ status: "ongoing", winner: "draw", line: null });
+  }, []);
   return (
     <>
       {gameState.status === "notStarted" ? (
@@ -48,7 +67,6 @@ const Home = () => {
           squares={squares}
           setSquares={setSquares}
           play={play}
-          setPlay={setPlay}
           pX={pX}
           pO={pO}
           results={results}
@@ -57,7 +75,7 @@ const Home = () => {
           setTurn={setTurn}
         />
       )}
-      {(gameState.status === "draw" || gameState.status === "winner") && (
+      {showBanner && (
         <EndGameBanner
           gameState={gameState}
           setGameState={setGameState}
@@ -68,9 +86,7 @@ const Home = () => {
       )}
       {gameState.status === "stopped" && (
         <RestartBanner
-          gameState={gameState}
           setGameState={setGameState}
-          play={play}
           setTurn={setTurn}
           setSquares={setSquares}
         />

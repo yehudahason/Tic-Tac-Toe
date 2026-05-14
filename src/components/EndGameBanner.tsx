@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import {
   type gameStateType,
   type playType,
@@ -18,14 +18,21 @@ export default function EndGameBanner({
   setTurn: React.Dispatch<React.SetStateAction<string>>;
   setSquares: React.Dispatch<React.SetStateAction<squaresType>>;
 }) {
+  const inputRef = useRef<HTMLButtonElement>(null);
   const baseUrl = import.meta.env.BASE_URL;
   const [winner, setWinner] = useState<string>("");
   const nextRound = () => {
     document.body.classList.remove("end");
     setSquares(Array(9).fill(null));
     setTurn("x");
-    setGameState({ status: "ongoing", winner: "draw" }); // Reset status
+    setGameState({ status: "ongoing", winner: "draw", line: null }); // Reset status
   };
+  function endGame() {
+    document.body.classList.remove("end");
+    window.location.reload();
+
+    localStorage.setItem("tic-tac-toe-results", "");
+  }
 
   useEffect(() => {
     const { winner } = gameState;
@@ -43,19 +50,15 @@ export default function EndGameBanner({
     const isPlayer1Winner = winner === player;
 
     if (against === "CPU") {
-      setWinner(isPlayer1Winner ? "YOU WON!" : "OH NO YOU LOST...");
+      setWinner(isPlayer1Winner ? "YOU WON!" : "OH NO, YOU LOST...");
     } else {
       setWinner(isPlayer1Winner ? "PLAYER 1 WINS!" : "PLAYER 2 WINS!");
     }
   }, [play, gameState]);
 
-  function endGame() {
-    document.body.classList.remove("end");
-    window.location.reload();
-    setGameState({ status: "notStarted", winner: "draw" });
-  }
   useEffect(() => {
     document.body.classList.add("end");
+    inputRef.current?.focus();
     return () => {
       document.body.classList.remove("end");
     };
@@ -67,7 +70,7 @@ export default function EndGameBanner({
         {gameState.winner !== "draw" && (
           <>
             <img
-              src={`${baseUrl}/assets/icon-${gameState.winner.toLocaleLowerCase()}.svg`}
+              src={`${baseUrl}/assets/icon-${gameState.winner?.toLocaleLowerCase()}.svg`}
               alt="won"
             />
             <span>TAKES THE ROUND</span>
@@ -78,7 +81,7 @@ export default function EndGameBanner({
         <button type="button" onClick={(_) => endGame()}>
           QUIT
         </button>
-        <button type="button" onClick={(_) => nextRound()}>
+        <button ref={inputRef} type="button" onClick={(_) => nextRound()}>
           NEXT ROUND
         </button>
       </div>
