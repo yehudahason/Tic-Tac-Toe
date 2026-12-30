@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useState, type KeyboardEvent, type RefObject } from "react";
 import {
   type gameStateType,
   type squaresType,
@@ -6,11 +6,54 @@ import {
   type players,
   type results,
 } from "../types";
-import isNulled from "../utils/isNulled";
 import getGameState from "../utils/getGameState";
 import interCpuMove from "../utils/getIntermediateCpuMove";
 import getAdvanceMove from "../utils/getAdvanceCpuMove";
 import getRandomMove from "../utils/getRandomMove";
+
+const playerNames: Record<players, string> = {
+  YOU: "You",
+  CPU: "Computer",
+  P1: "Player 1",
+  P2: "Player 2",
+};
+
+function position(index: number) {
+  return `row ${Math.floor(index / 3) + 1}, column ${(index % 3) + 1}`;
+}
+
+function handleBoardKeys(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+  if (event.altKey || event.metaKey || event.shiftKey) return;
+  const column = index % 3;
+  let next = index;
+
+  switch (event.key) {
+    case "ArrowLeft":
+      if (column > 0) next--;
+      break;
+    case "ArrowRight":
+      if (column < 2) next++;
+      break;
+    case "ArrowUp":
+      if (index >= 3) next -= 3;
+      break;
+    case "ArrowDown":
+      if (index < 6) next += 3;
+      break;
+    case "Home":
+      next = event.ctrlKey ? 0 : index - column;
+      break;
+    case "End":
+      next = event.ctrlKey ? 8 : index + 2 - column;
+      break;
+    default:
+      return;
+  }
+
+  event.preventDefault();
+  event.currentTarget.parentElement
+    ?.querySelectorAll<HTMLButtonElement>(".cell")[next]?.focus();
+}
 
 export default function Game({
   gameState,
@@ -24,6 +67,9 @@ export default function Game({
   play,
   turn,
   setTurn,
+  firstCellRef,
+  restartRef,
+  modalOpen,
 }: {
   gameState: gameStateType;
   setGameState: React.Dispatch<React.SetStateAction<gameStateType>>;
@@ -36,179 +82,157 @@ export default function Game({
   setResults: React.Dispatch<React.SetStateAction<results>>;
   turn: string;
   setTurn: React.Dispatch<React.SetStateAction<string>>;
+  firstCellRef: RefObject<HTMLButtonElement | null>;
+  restartRef: RefObject<HTMLButtonElement | null>;
+  modalOpen: boolean;
 }) {
   const baseUrl = import.meta.env.BASE_URL;
-  const [wline, setWline] = useState<number[] | null>(null);
-  useEffect(() => {
-    // Determine if it's currently the CPU's turn
-    const isCpuTurn =
-      play.against === "CPU" && turn === (play.player === "X" ? "o" : "x");
+  const currentMark = turn.toUpperCase() as "X" | "O";
+  const isCpuTurn = play.against === "CPU" && currentMark !== play.player;
+  const canMove = gameState.status === "ongoing" && !isCpuTurn;
+  const [lastMove, setLastMove] = useState<{ index: number; mark: "X" | "O" } | null>(null);
 
-    if (isCpuTurn && gameState.status === "ongoing") {
-      const timer = setTimeout(() => {
-        // 1. Identify pieces
-        const cpuPiece = turn; // 'x' or 'o'
-        const humanPiece = turn === "x" ? "o" : "x";
-
-        // 2. Call the advanced algorithm
-        let move = null;
-        switch (play.difficulty) {
-          case "EASY":
-            move = getRandomMove([...squares]);
-
-            break;
-          case "MEDIUM":
-            move = interCpuMove([...squares], cpuPiece, humanPiece);
-
-            break;
-          case "HARD":
-            move = getAdvanceMove([...squares], cpuPiece, humanPiece);
-
-            break;
-          default:
-        }
-
-        // 3. Apply the move if one was found
-        if (move !== null) {
-          const newSquares = [...squares];
-          newSquares[move] = cpuPiece.toUpperCase() as "X" | "O";
-          setSquares(newSquares);
-        }
-      }, 600); // Shorter delay for "fast" AI feel
-
-      return () => clearTimeout(timer);
-    }
-  }, [turn, gameState.status, play, squares, setSquares]);
-  function handleClick(index: number) {
-    // 1. Guard clause: Stop if square is filled or game is over
-    if (squares[index] || gameState.status !== "ongoing") return;
-    // No allow when cpu turn
-    if (play.against === "CPU" && turn !== play.player.toLowerCase()) return;
-    // 2. Update the board
+  // Commit the board, next turn and result together so announcements never
+  // describe an intermediate board with the previous player's turn.
+  const applyMove = useCallback((index: number) => {
+    if (gameState.status !== "ongoing" || squares[index] !== null) return;
 
     const newSquares = [...squares];
-    newSquares[index] = turn.toUpperCase() as "X" | "O";
+    newSquares[index] = currentMark;
+    const state = getGameState(newSquares);
+
     setSquares(newSquares);
-  }
+    setLastMove({ index, mark: currentMark });
+    setGameState(state);
 
-  const handleRestart = () => {
-    setGameState({ status: "stopped", winner: "draw", line: null });
-  };
-
-  function calculateResults(state: gameStateType) {
-    switch (state.winner) {
-      case "X":
-        setResults((prev) => ({ ...prev, X: prev.X + 1 }));
-        break;
-      case "O":
-        setResults((prev) => ({ ...prev, O: prev.O + 1 }));
-        break;
-      case "draw":
-        if (state.status === "draw") {
-          setResults((prev) => ({ ...prev, draw: prev.draw + 1 }));
-          break;
-        }
-        break;
-
-      default:
-        break;
+    if (state.status === "ongoing") {
+      setTurn(currentMark === "X" ? "o" : "x");
+    } else if (state.status === "winner" && state.winner !== null && state.winner !== "draw") {
+      const winner = state.winner;
+      setResults((prev) => ({ ...prev, [winner]: prev[winner] + 1 }));
+    } else if (state.status === "draw") {
+      setResults((prev) => ({ ...prev, draw: prev.draw + 1 }));
     }
-  }
+  }, [currentMark, gameState.status, squares, setSquares, setGameState, setTurn, setResults]);
+
   useEffect(() => {
-    // Save the current results object as a JSON string
+    if (!isCpuTurn || gameState.status !== "ongoing") return;
+
+    const timer = setTimeout(() => {
+      const humanPiece = turn === "x" ? "o" : "x";
+      let move: number | null = null;
+
+      switch (play.difficulty) {
+        case "EASY":
+          move = getRandomMove([...squares]);
+          break;
+        case "MEDIUM":
+          move = interCpuMove([...squares], turn, humanPiece);
+          break;
+        case "HARD":
+          move = getAdvanceMove([...squares], turn, humanPiece);
+          break;
+      }
+
+      if (move !== null) applyMove(move);
+    }, 600);
+
+    return () => clearTimeout(timer);
+  }, [isCpuTurn, gameState.status, play.difficulty, squares, turn, applyMove]);
+
+  useEffect(() => {
     localStorage.setItem("tic-tac-toe-results", JSON.stringify(results));
   }, [results]);
-  // Handle Game State Logic whenever squares change
-  useEffect(() => {
-    const nulled = isNulled(squares);
-    if (!nulled) {
-      const state = getGameState(squares);
-      if (state.status === "winner") {
-        setWline(state.line);
-      } else {
-        setWline(null);
-      }
 
-      setGameState(state);
+  const owner = (mark: "X" | "O") => playerNames[mark === "X" ? pX : pO];
+  const moveMessage = lastMove && squares[lastMove.index] === lastMove.mark
+    ? `${owner(lastMove.mark)} played ${lastMove.mark}, ${position(lastMove.index)}. `
+    : "";
+  const turnMessage = owner(currentMark) === "You"
+    ? `Your turn, ${currentMark}.`
+    : `${owner(currentMark)}'s turn, ${currentMark}.`;
+  const scoreMessage = `Score: X, ${results.X} wins; O, ${results.O} wins; ${results.draw} ties.`;
+  const statusMessage = gameState.status === "winner"
+    ? `${gameState.winner} wins the round. ${scoreMessage}`
+    : gameState.status === "draw"
+      ? `Round tied. ${scoreMessage}`
+      : gameState.status === "stopped"
+        ? "Game paused."
+        : turnMessage;
 
-      if (state.status === "ongoing") {
-        setTurn(turn === "x" ? "o" : "x");
-        setWline(null);
-      }
-      calculateResults(state);
-      return () => {
-        setWline(null);
-      };
-    }
-  }, [squares, setGameState, setWline, setTurn]);
   return (
-    <section className="game">
+    <main className="game" inert={modalOpen}>
+      <h1 className="sr-only">Tic Tac Toe game</h1>
       <div className="head">
-        <img src={`${baseUrl}/assets/logo.svg`} alt="logo" />
-
-        {/* The Visual Turn Display - Hidden from screen readers to prevent double-reading */}
-        <div className="turn" aria-live="polite">
-          <img
-            src={`${baseUrl}/assets/icon-${turn}.svg`}
-            alt=""
-            aria-hidden="true"
-          />
-          <h1>
-            {" "}
-            TURN <span className="sr-only">{turn.toUpperCase()}</span>
-          </h1>
+        <img src={`${baseUrl}/assets/logo.svg`} alt="" />
+        <div className="turn" aria-hidden="true">
+          <img src={`${baseUrl}/assets/icon-${turn}.svg`} alt="" />
+          <span className="forced-color-mark">{currentMark}</span>
+          <span className="turn-label">TURN</span>
         </div>
         <button
+          ref={restartRef}
           aria-label="Restart game"
+          aria-haspopup="dialog"
+          aria-disabled={gameState.status !== "ongoing"}
           type="button"
           className="restart"
-          onClick={(_) => {
-            handleRestart();
+          onClick={() => {
+            if (gameState.status === "ongoing") {
+              setGameState({ status: "stopped", winner: "draw", line: null });
+            }
           }}
         >
           <img src={`${baseUrl}/assets/icon-restart.svg`} alt="" />
+          <span className="forced-color-mark" aria-hidden="true">↻</span>
         </button>
       </div>
-      <div className="board">
+      <p className="sr-only" id="game-status" role="status" aria-atomic="true">
+        {moveMessage}{statusMessage}
+      </p>
+      <p className="sr-only" id="board-instructions">
+        Use Tab or the arrow keys to navigate the squares. Press Enter or Space to place your mark on an available square.
+        Occupied squares can still be inspected. Home and End move to the start and end of a row.
+      </p>
+      <div className="board" role="group" aria-label="Game board" aria-describedby="board-instructions game-status">
         {squares.map((square, index) => {
-          const row = Math.floor(index / 3) + 1;
-          const col = (index % 3) + 1;
+          const highlighted = gameState.line?.includes(index);
+          const available = !square && canMove;
+
           return (
             <button
+              ref={index === 0 ? firstCellRef : undefined}
               type="button"
-              className={`cell c-${index + 1} ${wline?.includes(index) ? "highlight" : ""}`}
+              className={`cell c-${index + 1} ${highlighted ? "highlight" : ""}`}
               key={index}
-              onClick={() => handleClick(index)}
-              aria-label={
-                square
-                  ? `${square} in row ${row} column ${col}`
-                  : `Empty square, row ${row} column ${col}. Click to play ${turn.toUpperCase()}`
-              }
+              onClick={() => {
+                if (available) applyMove(index);
+              }}
+              onKeyDown={(event) => handleBoardKeys(event, index)}
+              aria-disabled={!available}
+              aria-label={`${position(index)}, ${square ?? "empty"}${highlighted ? ", winning square" : ""}`}
             >
               {square && (
-                <img
-                  src={`${baseUrl}/assets/icon-${square.toLowerCase()}.svg`}
-                  alt=""
-                  aria-hidden="true"
-                />
+                <>
+                  <img src={`${baseUrl}/assets/icon-${square.toLowerCase()}.svg`} alt="" />
+                  <span className="forced-color-mark" aria-hidden="true">{square}</span>
+                </>
               )}
-
-              {/* Only render the hover/outline icon if the square is empty */}
               {!square && (
                 <img
                   className="icon-hover"
-                  src={`${baseUrl}/assets/icon-${turn.toLowerCase()}-outline.svg`}
+                  src={`${baseUrl}/assets/icon-${turn}-outline.svg`}
                   alt=""
-                  aria-hidden="true"
                 />
               )}
             </button>
           );
         })}
       </div>
-      <div className="results">
+      <div className="results" role="group" aria-label="Scoreboard">
         <div className="player">
-          <span>{`X(${pX})`}</span>
+          <span aria-hidden="true">{`X(${pX})`}</span>
+          <span className="sr-only">X, {owner("X")}, wins:</span>
           <span className="total">{results.X}</span>
         </div>
         <div className="player">
@@ -216,12 +240,13 @@ export default function Game({
           <span className="total">{results.draw}</span>
         </div>
         <div className="player">
-          <span>{`O(${pO})`}</span>
+          <span aria-hidden="true">{`O(${pO})`}</span>
+          <span className="sr-only">O, {owner("O")}, wins:</span>
           <span className="total">{results.O}</span>
         </div>
       </div>
 
       <div className="foot"></div>
-    </section>
+    </main>
   );
 }

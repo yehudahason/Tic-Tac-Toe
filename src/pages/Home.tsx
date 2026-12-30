@@ -1,7 +1,7 @@
 import Menu from "../components/Menu";
 import Game from "../components/Game";
 import Footer from "../components/Footer";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   type gameStateType,
   type playType,
@@ -13,11 +13,11 @@ import EndGameBanner from "../components/EndGameBanner";
 import RestartBanner from "../components/RestartBanner";
 
 const Home = () => {
-  const [gameState, setGameState] = useState<gameStateType>({
-    status: "notStarted",
+  const [gameState, setGameState] = useState<gameStateType>(() => ({
+    status: localStorage.getItem("tic-tac-toe-results") ? "ongoing" : "notStarted",
     winner: "draw",
     line: null,
-  });
+  }));
   const [play, setPlay] = useState<playType>({
     player: "X",
     against: "CPU",
@@ -33,56 +33,69 @@ const Home = () => {
   const [turn, setTurn] = useState<string>("x");
   const [showBanner, setShowBanner] = useState(false);
 
+  const firstCellRef = useRef<HTMLButtonElement>(null);
+  const restartRef = useRef<HTMLButtonElement>(null);
+  const selectedMarkRef = useRef<HTMLButtonElement>(null);
+  const previousStatus = useRef(gameState.status);
+
+  const roundEnded = gameState.status === "winner" || gameState.status === "draw";
+  const showResult = roundEnded && showBanner;
+  const showRestart = gameState.status === "stopped";
+  const modalOpen = showResult || showRestart;
+
   const resetAll = () => {
-    // remove localStorage
     localStorage.removeItem("tic-tac-toe-results");
-
-    // reset states
-    setGameState({
-      status: "notStarted",
-      winner: "draw",
-      line: null,
-    });
-
+    setGameState({ status: "notStarted", winner: "draw", line: null });
     setSquares(Array(9).fill(null));
-
-    setResults({
-      X: 0,
-      O: 0,
-      draw: 0,
-    });
-
+    setResults({ X: 0, O: 0, draw: 0 });
     setTurn("x");
-
-    setPlay({
-      player: "X",
-      against: "CPU",
-      difficulty: "MEDIUM",
-    });
-
+    setPlay({ player: "X", against: "CPU", difficulty: "MEDIUM" });
     setPX("YOU");
     setPO("CPU");
-
     setShowBanner(false);
   };
 
-  useEffect(() => {
-    if (gameState.status === "winner" || gameState.status === "draw") {
-      const timer = setTimeout(() => {
-        setShowBanner(true);
-      }, 1200);
+  const nextRound = () => {
+    setShowBanner(false);
+    setSquares(Array(9).fill(null));
+    setTurn("x");
+    setGameState({ status: "ongoing", winner: "draw", line: null });
+  };
 
-      // Clean up timer if the component unmounts or status changes
-      return () => clearTimeout(timer);
-    } else {
-      setShowBanner(false);
+  const cancelRestart = () => {
+    setGameState({ status: "ongoing", winner: "draw", line: null });
+  };
+
+  useEffect(() => {
+    if (!roundEnded) return;
+    const timer = setTimeout(() => setShowBanner(true), 1200);
+    return () => clearTimeout(timer);
+  }, [roundEnded]);
+
+  useLayoutEffect(() => {
+    document.body.classList.toggle("end", modalOpen);
+    return () => document.body.classList.remove("end");
+  }, [modalOpen]);
+
+  // The dialog manages its own initial focus. Restore focus after closing it,
+  // or after the menu/board has replaced the control that started the action.
+  useLayoutEffect(() => {
+    const previous = previousStatus.current;
+    previousStatus.current = gameState.status;
+
+    if (gameState.status === previous) return;
+
+    if (gameState.status === "notStarted") {
+      selectedMarkRef.current?.focus();
+    } else if (gameState.status === "ongoing") {
+      if (previous === "stopped") {
+        restartRef.current?.focus();
+      } else {
+        firstCellRef.current?.focus();
+      }
     }
   }, [gameState.status]);
 
-  useEffect(() => {
-    const saved = localStorage.getItem("tic-tac-toe-results");
-    if (saved) setGameState({ status: "ongoing", winner: "draw", line: null });
-  }, []);
   return (
     <>
       {gameState.status === "notStarted" ? (
@@ -92,6 +105,7 @@ const Home = () => {
           setGameState={setGameState}
           setPX={setPX}
           setPO={setPO}
+          selectedMarkRef={selectedMarkRef}
         />
       ) : (
         <Game
@@ -106,27 +120,23 @@ const Home = () => {
           setResults={setResults}
           turn={turn}
           setTurn={setTurn}
+          firstCellRef={firstCellRef}
+          restartRef={restartRef}
+          modalOpen={modalOpen}
         />
       )}
-      {showBanner && (
+      {showResult && (
         <EndGameBanner
           gameState={gameState}
-          setGameState={setGameState}
           play={play}
-          setTurn={setTurn}
-          setSquares={setSquares}
+          onNextRound={nextRound}
           resetAll={resetAll}
         />
       )}
-      {gameState.status === "stopped" && (
-        <RestartBanner
-          setGameState={setGameState}
-          setTurn={setTurn}
-          setSquares={setSquares}
-          resetAll={resetAll}
-        />
+      {showRestart && (
+        <RestartBanner onCancel={cancelRestart} resetAll={resetAll} />
       )}
-      <Footer />
+      <Footer inert={modalOpen} />
     </>
   );
 };

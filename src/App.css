@@ -62,9 +62,10 @@
   width: 100%;
 }
 
-button:focus {
-  outline: 0.0625rem solid var(--color-slate-300);
-  outline-offset: 0.125rem;
+button:focus-visible,
+a:focus-visible {
+  outline: 0.1875rem solid var(--color-slate-300);
+  outline-offset: 0.25rem;
 }
 body {
   font-family: "Outfit", sans-serif;
@@ -97,7 +98,7 @@ body.end::after {
 }
 
 h1,
-h3 {
+h2 {
   font: var(--preset-4);
   letter-spacing: var(--ls-4);
   color: var(--color-slate-300);
@@ -105,7 +106,7 @@ h3 {
   padding: 0.5rem;
 }
 
-h4 {
+.mark-reminder {
   font: var(--preset-5-medium);
   letter-spacing: var(--ls-5);
   padding: 0.5rem;
@@ -239,7 +240,7 @@ h4 {
   padding: 0.8rem 1.5rem;
   color: var(--color-slate-300);
 }
-.turn h1 {
+.turn-label {
   font: var(--preset-4);
   letter-spacing: var(--ls-4);
   color: var(--color-slate-300);
@@ -313,7 +314,8 @@ h4 {
 .icon-hover {
   display: none;
 }
-.cell:hover .icon-hover {
+.cell[aria-disabled="false"]:hover .icon-hover,
+.cell[aria-disabled="false"]:focus-visible .icon-hover {
   display: inline-block;
 }
 .cell:hover .icon-hover.null {
@@ -488,5 +490,90 @@ h4 {
   }
   .end-btn button {
     padding: 0.5rem;
+  }
+}
+
+@media (max-width: 22rem) {
+  .difficulty-select {
+    max-width: 100%;
+  }
+
+  .diff-options {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .diff-options button {
+    padding-inline: 0.375rem;
+  }
+}
+
+.forced-color-mark {
+  display: none;
+}
+
+@media (forced-colors: active) {
+  .mark-icons img,
+  .cell img,
+  .turn img,
+  .restart img,
+  .takes img {
+    display: none;
+  }
+
+  .cell[aria-disabled="false"]:hover .icon-hover,
+  .cell[aria-disabled="false"]:focus-visible .icon-hover {
+    display: none;
+  }
+
+  .forced-color-mark {
+    display: inline-block;
+    color: ButtonText;
+    font: inherit;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .mark-icons .forced-color-mark,
+  .restart .forced-color-mark {
+    font-size: 2rem;
+  }
+
+  .cell .forced-color-mark {
+    font-size: 4rem;
+  }
+
+  .turn .forced-color-mark,
+  .takes .forced-color-mark {
+    color: CanvasText;
+  }
+
+  @media (max-width: 32rem) {
+    .cell .forced-color-mark {
+      font-size: 2.5rem;
+    }
+  }
+
+
+  button:focus-visible,
+  a:focus-visible {
+    outline-color: Highlight;
+  }
+
+  button[aria-pressed="true"],
+  .board .cell.highlight {
+    outline: 0.125rem solid Highlight;
+    outline-offset: -0.25rem;
+  }
+
+  .board .cell,
+  .mark-icons .bg,
+  .diff-options button {
+    border: 1px solid ButtonText;
+  }
+
+  button[aria-pressed="true"]:focus-visible,
+  .board .cell.highlight:focus-visible {
+    outline-offset: 0.25rem;
   }
 }

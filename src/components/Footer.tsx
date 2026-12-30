@@ -1,7 +1,7 @@
 import "./Footer.css";
-export default function Footer() {
+export default function Footer({ inert = false }: { inert?: boolean }) {
   return (
-    <div className="attribution">
+    <footer className="attribution" inert={inert}>
       <span className="separator" aria-hidden="true">
         •
       </span>
@@ -13,6 +13,6 @@ export default function Footer() {
       >
         @Yehuda Hason
       </a>
-    </div>
+    </footer>
   );
 }

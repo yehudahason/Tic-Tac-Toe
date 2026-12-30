@@ -1,3 +1,4 @@
+import type { RefObject } from "react";
 import type { gameStateType, playType, players } from "../types";
 
 export default function Menu({
@@ -6,12 +7,14 @@ export default function Menu({
   setGameState,
   setPX,
   setPO,
+  selectedMarkRef,
 }: {
   play: playType;
   setPlay: React.Dispatch<React.SetStateAction<playType>>;
   setGameState: React.Dispatch<React.SetStateAction<gameStateType>>;
   setPX: React.Dispatch<React.SetStateAction<players>>;
   setPO: React.Dispatch<React.SetStateAction<players>>;
+  selectedMarkRef: RefObject<HTMLButtonElement | null>;
 }) {
   const baseUrl = import.meta.env.BASE_URL;
 
@@ -31,29 +34,35 @@ export default function Menu({
   };
 
   return (
-    <section className="menu">
-      <img src={`${baseUrl}/assets/logo.svg`} alt="Logo" />
+    <main className="menu">
+      <img src={`${baseUrl}/assets/logo.svg`} alt="Tic Tac Toe" />
       <div className="mark">
-        <h1>PICK PLAYER 1'S MARK</h1>
-        <div className="mark-icons">
+        <h1 id="mark-heading">PICK PLAYER 1'S MARK</h1>
+        <div className="mark-icons" role="group" aria-labelledby="mark-heading">
           <button
             type="button"
-            aria-label="choose X"
+            aria-label="Choose X"
+            aria-pressed={play.player === "X"}
+            ref={play.player === "X" ? selectedMarkRef : undefined}
             className={`x bg ${play.player === "X" && "active"} `}
-            onClick={(_) => setPlay({ ...play, player: "X" })}
+            onClick={() => setPlay({ ...play, player: "X" })}
           >
-            <img src={`${baseUrl}/assets/icon-x.svg`} alt="X" />
+            <img src={`${baseUrl}/assets/icon-x.svg`} alt="" />
+            <span className="forced-color-mark" aria-hidden="true">X</span>
           </button>
           <button
             type="button"
-            aria-label="choose O"
+            aria-label="Choose O"
+            aria-pressed={play.player === "O"}
+            ref={play.player === "O" ? selectedMarkRef : undefined}
             className={`o bg ${play.player === "O" && "active"}`}
-            onClick={(_) => setPlay({ ...play, player: "O" })}
+            onClick={() => setPlay({ ...play, player: "O" })}
           >
-            <img src={`${baseUrl}/assets/icon-o.svg`} alt="O" />
+            <img src={`${baseUrl}/assets/icon-o.svg`} alt="" />
+            <span className="forced-color-mark" aria-hidden="true">O</span>
           </button>
         </div>
-        <h4>REMEMBER: X GOES FIRST</h4>
+        <p className="mark-reminder">REMEMBER: X GOES FIRST</p>
       </div>
 
       <button
@@ -75,10 +84,11 @@ export default function Menu({
         NEW GAME (VS PLAYER)
       </button>
       <div className="difficulty-select">
-        <h3>DIFFICULTY</h3>
-        <div className="diff-options">
+        <h2 id="difficulty-heading">DIFFICULTY</h2>
+        <div className="diff-options" role="group" aria-labelledby="difficulty-heading">
           <button
             type="button"
+            aria-pressed={play.difficulty === "EASY"}
             className={`diff-btn ${play.difficulty === "EASY" ? "active" : ""}`}
             onClick={() => setPlay({ ...play, difficulty: "EASY" })}
           >
@@ -86,6 +96,7 @@ export default function Menu({
           </button>
           <button
             type="button"
+            aria-pressed={play.difficulty === "MEDIUM"}
             className={`diff-btn ${play.difficulty === "MEDIUM" ? "active" : ""}`}
             onClick={() => setPlay({ ...play, difficulty: "MEDIUM" })}
           >
@@ -93,6 +104,7 @@ export default function Menu({
           </button>
           <button
             type="button"
+            aria-pressed={play.difficulty === "HARD"}
             className={`diff-btn ${play.difficulty === "HARD" ? "active" : ""}`}
             onClick={() => setPlay({ ...play, difficulty: "HARD" })}
           >
@@ -100,6 +112,6 @@ export default function Menu({
           </button>
         </div>
       </div>
-    </section>
+    </main>
   );
 }
