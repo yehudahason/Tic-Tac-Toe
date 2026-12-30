@@ -154,7 +154,4 @@ Keyboard-only gameplay has also been verified in a live browser. Manual testing 
 
 ## Author
 
-Coded by **Yehuda Hason**.
-
-- GitHub - [@yehudahason](https://github.com/yehudahason)
-- Frontend Mentor - [@yehudahason](https://www.frontendmentor.io/profile/yehudahason)
+Coded by [Yehuda Hason](https://github.com/yehudahason).
